@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StaffRole {
+  SUPERVISOR
+  TRIAGE_NURSE
+  DESK_AGENT
+}
+
+enum TriageLevel {
+  EMERGENCY
+  URGENT
+  STANDARD
+  ROUTINE
+}
+
+enum TokenStatus {
+  WAITING
+  CALLED
+  IN_SERVICE
+  COMPLETED
+  NO_SHOW
+}
+
+enum NotificationChannel {
+  SMS
+  EMAIL
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  role         StaffRole
+  createdAt    DateTime  @default(now())
+}
+
+model ServicePoint {
+  id                  String       @id @default(uuid())
+  code                String       @unique
+  name                String
+  floor               String
+  avgServiceMinutes   Int          @default(12)
+  activeCounters      Int          @default(2)
+  congestionThreshold Int          @default(6)
+  tokens              QueueToken[]
+}
+
+model QueueToken {
+  id              String       @id @default(uuid())
+  tokenNumber     String       @unique
+  patientName     String
+  contactPhone    String
+  contactEmail    String?
+  appointmentCode String?
+  triage          TriageLevel  @default(STANDARD)
+  priorityScore   Int
+  status          TokenStatus  @default(WAITING)
+  counterName     String?
+  servicePointId  String
+  servicePoint    ServicePoint @relation(fields: [servicePointId], references: [id])
+  checkedInAt     DateTime     @default(now())
+  calledAt        DateTime?
+  completedAt     DateTime?
+  notifications   NotificationLog[]
+
+  @@index([servicePointId, status, priorityScore, checkedInAt])
+}
+
+model NotificationLog {
+  id        String              @id @default(uuid())
+  tokenId   String
+  token     QueueToken          @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  channel   NotificationChannel
+  recipient String
+  message   String
+  status    String              @default("QUEUED")
+  jobId     String?
+  sentAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  @@index([tokenId])
+}
