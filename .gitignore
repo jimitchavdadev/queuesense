@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .angular/
+test-results/*.png
 .env
 !.env.example
 *.log

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { TokenStatus, TriageLevel } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
@@ -27,6 +27,11 @@ class CompleteDto {
 export class QueueController {
   constructor(private readonly service: QueueService) {}
 
+  @Get('health')
+  health() {
+    return { status: 'ok', service: 'queuesense-api' };
+  }
+
   @Get('board')
   getBoard() {
     return this.service.getBoard();
@@ -45,7 +50,7 @@ export class QueueController {
 
   @UseGuards(JwtAuthGuard)
   @Patch('tokens/:id/status')
-  complete(@Param('id') id: string, @Body() dto: CompleteDto) {
+  complete(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CompleteDto) {
     return this.service.completeToken(id, dto.status);
   }
 }
