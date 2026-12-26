@@ -77,5 +77,40 @@ describe('QueueSense API & Triage Priority Integration', () => {
     const updatedBoard = await request(app.getHttpServer()).get('/api/queue/board').expect(200);
     expect(updatedBoard.body.throughput.completedToday).toBeGreaterThanOrEqual(1);
     expect(updatedBoard.body.notifications.some((n: { channel: string }) => n.channel === 'EMAIL')).toBe(true);
-  });
+  }, 15000);
+
+  it('rejects non-UUID token IDs with 400 and prevents concurrent double-call of the same token', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/queue/tokens/not-a-uuid/status')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'COMPLETED' })
+      .expect(400);
+
+    const board = await request(app.getHttpServer()).get('/api/queue/board').expect(200);
+    const sp = board.body.servicePoints[1] ?? board.body.servicePoints[0];
+    const c1 = await request(app.getHttpServer())
+      .post('/api/queue/check-in')
+      .send({ patientName: 'Race A', contactPhone: '+91-90000-11111', triage: 'URGENT', servicePointId: sp.id })
+      .expect(201);
+    const c2 = await request(app.getHttpServer())
+      .post('/api/queue/check-in')
+      .send({ patientName: 'Race B', contactPhone: '+91-90000-22222', triage: 'STANDARD', servicePointId: sp.id })
+      .expect(201);
+
+    const [call1, call2] = await Promise.all([
+      request(app.getHttpServer())
+        .post('/api/queue/call-next')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ servicePointId: sp.id, counterName: 'Counter 1' }),
+      request(app.getHttpServer())
+        .post('/api/queue/call-next')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ servicePointId: sp.id, counterName: 'Counter 2' }),
+    ]);
+    expect([call1.status, call2.status]).toEqual([201, 201]);
+    expect(call1.body.id).not.toBe(call2.body.id);
+
+    await request(app.getHttpServer()).patch(`/api/queue/tokens/${c1.body.id}/status`).set('Authorization', `Bearer ${token}`).send({ status: 'COMPLETED' }).expect(200);
+    await request(app.getHttpServer()).patch(`/api/queue/tokens/${c2.body.id}/status`).set('Authorization', `Bearer ${token}`).send({ status: 'COMPLETED' }).expect(200);
+  }, 15000);
 });

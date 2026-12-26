@@ -58,21 +58,21 @@
     </div>
   </section>
 
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
     <section class="card">
       <h2 style="margin-top:0;font-size:16px;">Patient &amp; Appointment Check-In Kiosk</h2>
       <form (ngSubmit)="checkIn()">
-        <input required name="patientName" [(ngModel)]="patientName" placeholder="Patient full name" />
-        <input required name="contactPhone" [(ngModel)]="contactPhone" placeholder="Mobile (+91-...)" />
-        <input name="contactEmail" [(ngModel)]="contactEmail" placeholder="Email for alerts (optional)" />
-        <input name="appointmentCode" [(ngModel)]="appointmentCode" placeholder="Appointment code e.g. APT-104 (optional)" />
-        <select name="triage" [(ngModel)]="triage">
+        <input required aria-label="Patient full name" name="patientName" [(ngModel)]="patientName" placeholder="Patient full name" />
+        <input required aria-label="Contact mobile" name="contactPhone" [(ngModel)]="contactPhone" placeholder="Mobile (+91-...)" />
+        <input aria-label="Email for alerts" name="contactEmail" [(ngModel)]="contactEmail" placeholder="Email for alerts (optional)" />
+        <input aria-label="Appointment code" name="appointmentCode" [(ngModel)]="appointmentCode" placeholder="Appointment code e.g. APT-104 (optional)" />
+        <select aria-label="Triage level" name="triage" [(ngModel)]="triage">
           <option value="EMERGENCY">EMERGENCY</option>
           <option value="URGENT">URGENT</option>
           <option value="STANDARD">STANDARD</option>
           <option value="ROUTINE">ROUTINE</option>
         </select>
-        <select name="selectedSpId" [(ngModel)]="selectedSpId">
+        <select aria-label="Service point" name="selectedSpId" [(ngModel)]="selectedSpId">
           <option *ngFor="let sp of servicePoints()" [value]="sp.id">{{ sp.name }}</option>
         </select>
         <button type="submit" class="btn" style="width:100%;">Issue Queue Token</button>
@@ -90,8 +90,8 @@
 
       <div *ngIf="!token()" style="margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0;">
         <h3 style="margin:0 0 8px;font-size:14px;">Staff Console Sign-In</h3>
-        <input name="email" [(ngModel)]="email" placeholder="Staff email" />
-        <input type="password" name="password" [(ngModel)]="password" placeholder="Password" />
+        <input aria-label="Staff email" name="email" [(ngModel)]="email" placeholder="Staff email" />
+        <input aria-label="Staff password" type="password" name="password" [(ngModel)]="password" placeholder="Password" />
         <button type="button" class="btn-outline" style="width:100%;" (click)="login()">Sign In as Staff</button>
       </div>
     </section>
@@ -112,7 +112,7 @@
             <div *ngIf="t.counterName" style="font-size:11px;color:#0f766e;">{{ t.counterName }}</div>
           </div>
           <ng-container *ngIf="token()">
-            <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;" (click)="updateTokenStatus(t.id, 'COMPLETED')">Complete</button>
+            <button *ngIf="t.status === 'IN_SERVICE' || t.status === 'CALLED'" type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;" (click)="updateTokenStatus(t.id, 'COMPLETED')">Complete</button>
             <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;color:#be123c;border-color:#fda4af;" (click)="updateTokenStatus(t.id, 'NO_SHOW')">No-Show</button>
           </ng-container>
         </div>

@@ -4,7 +4,7 @@ import { QueueService, TRIAGE_PRIORITY } from '../src/queue.service';
 
 describe('QueueService Unit Tests', () => {
   const createMocks = () => {
-    const prisma = {
+    const prisma: Record<string, any> = {
       servicePoint: {
         findMany: jest.fn(),
         findUnique: jest.fn(),
@@ -13,8 +13,10 @@ describe('QueueService Unit Tests', () => {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       notificationLog: {
         findMany: jest.fn(),
@@ -22,6 +24,7 @@ describe('QueueService Unit Tests', () => {
         update: jest.fn(),
       },
     };
+    prisma.$transaction = jest.fn((fn: (tx: unknown) => Promise<unknown>) => fn(prisma));
     const gateway = { broadcastUpdate: jest.fn() };
     const notifQueue = { add: jest.fn().mockResolvedValue({ id: 'job-1' }) };
     const service = new QueueService(prisma as never, gateway as never, notifQueue as never);

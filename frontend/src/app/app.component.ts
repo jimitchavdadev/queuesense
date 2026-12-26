@@ -100,16 +100,19 @@ export class AppComponent implements OnInit, OnDestroy {
         notifications: NotificationLog[];
         throughput: ThroughputMetrics;
       }>(`${this.api}/queue/board`)
-      .subscribe((res) => {
-        this.servicePoints.set(res.servicePoints);
-        this.tokens.set(res.tokens);
-        this.notifications.set(res.notifications ?? []);
-        if (res.throughput) {
-          this.throughput.set(res.throughput);
-        }
-        if (!this.selectedSpId && res.servicePoints.length > 0) {
-          this.selectedSpId = res.servicePoints[0].id;
-        }
+      .subscribe({
+        next: (res) => {
+          this.servicePoints.set(res.servicePoints);
+          this.tokens.set(res.tokens);
+          this.notifications.set(res.notifications ?? []);
+          if (res.throughput) {
+            this.throughput.set(res.throughput);
+          }
+          if (!this.selectedSpId && res.servicePoints.length > 0) {
+            this.selectedSpId = res.servicePoints[0].id;
+          }
+        },
+        error: () => this.errorMsg.set('Unable to refresh queue board'),
       });
   }
 
