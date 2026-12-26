@@ -245,3 +245,7 @@ cd ../frontend && npm run build
 1. Branch from `dev` (`git checkout -b feat/<topic>`).
 2. Keep NestJS and Angular source files modular (`<=200` lines).
 3. Run `npm test` (backend) and `ng build` (frontend) before opening a pull request.
+
+## License
+
+Copyright 2026 Jimit Chavda. Licensed under the [Apache License, Version 2.0](LICENSE).
