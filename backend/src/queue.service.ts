@@ -90,20 +90,31 @@ export class QueueService {
     if (!sp) throw new NotFoundException('Service point not found');
 
     const prefix = sp.code.split('-')[0];
-    const tokenNumber = `${prefix}-${randomBytes(2).toString('hex').toUpperCase()}`;
-    const token = await this.prisma.queueToken.create({
-      data: {
-        tokenNumber,
-        patientName: input.patientName.trim(),
-        contactPhone: input.contactPhone.trim(),
-        contactEmail: input.contactEmail?.trim() || null,
-        appointmentCode: input.appointmentCode?.trim() || null,
-        triage: input.triage,
-        priorityScore: TRIAGE_PRIORITY[input.triage],
-        servicePointId: sp.id,
-      },
-      include: { servicePoint: true },
-    });
+    let token: Awaited<ReturnType<typeof this.prisma.queueToken.create>> | null = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const tokenNumber = `${prefix}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      try {
+        token = await this.prisma.queueToken.create({
+          data: {
+            tokenNumber,
+            patientName: input.patientName.trim(),
+            contactPhone: input.contactPhone.trim(),
+            contactEmail: input.contactEmail?.trim() || null,
+            appointmentCode: input.appointmentCode?.trim() || null,
+            triage: input.triage,
+            priorityScore: TRIAGE_PRIORITY[input.triage],
+            servicePointId: sp.id,
+          },
+          include: { servicePoint: true },
+        });
+        break;
+      } catch (err: unknown) {
+        if ((err as { code?: string })?.code !== 'P2002' || attempt === 4) {
+          throw err;
+        }
+      }
+    }
+    if (!token) throw new BadRequestException('Failed to allocate unique queue token');
 
     const msg = `Checked in: Token ${token.tokenNumber} (${token.triage}) at ${sp.name}`;
     await this.enqueueNotification(token.id, NotificationChannel.SMS, token.contactPhone, msg);
@@ -115,18 +126,26 @@ export class QueueService {
   }
 
   async callNext(servicePointId: string, counterName: string) {
-    const next = await this.prisma.queueToken.findFirst({
-      where: { servicePointId, status: TokenStatus.WAITING },
-      orderBy: [{ priorityScore: 'desc' }, { checkedInAt: 'asc' }],
-      include: { servicePoint: true },
-    });
-    if (!next) throw new BadRequestException('No waiting patients in this queue');
+    const cleanCounter = counterName.trim();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const next = await tx.queueToken.findFirst({
+          where: { servicePointId, status: TokenStatus.WAITING },
+          orderBy: [{ priorityScore: 'desc' }, { checkedInAt: 'asc' }],
+        });
+        if (!next) throw new BadRequestException('No waiting patients in this queue');
 
-    const updated = await this.prisma.queueToken.update({
-      where: { id: next.id },
-      data: { status: TokenStatus.IN_SERVICE, counterName: counterName.trim(), calledAt: new Date() },
-      include: { servicePoint: true },
+        const claimed = await tx.queueToken.updateMany({
+          where: { id: next.id, status: TokenStatus.WAITING },
+          data: { status: TokenStatus.IN_SERVICE, counterName: cleanCounter, calledAt: new Date() },
+        });
+        if (claimed.count === 1) {
+          return tx.queueToken.findUniqueOrThrow({ where: { id: next.id }, include: { servicePoint: true } });
+        }
+      }
+      throw new BadRequestException('Queue contention prevented claiming next patient');
     });
+
     const msg = `Token ${updated.tokenNumber}: please proceed to ${updated.counterName}`;
     await this.enqueueNotification(updated.id, NotificationChannel.SMS, updated.contactPhone, msg);
     if (updated.contactEmail) {
